@@ -22,7 +22,11 @@ jobs:
         with:
           node-version: '20'
       - name: Prepare Android SDK
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        run: |
+          sdkmanager_path="$(find /usr/local/lib/android/sdk/cmdline-tools -name sdkmanager -type f | head -n 1)"
+          test -n "$sdkmanager_path"
+          yes | "$sdkmanager_path" --licenses
+          "$sdkmanager_path" "platforms;android-35" "build-tools;35.0.0"
       - name: Download and verify the full offline course
         run: |
           python3 - <<'PY'
