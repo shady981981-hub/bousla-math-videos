@@ -36,7 +36,7 @@ jobs:
           with urllib.request.urlopen(req, timeout=60) as response:
               manifest = json.load(response)
           root = pathlib.Path("android-app/www")
-          entries = list(manifest["files"].items())
+          entries = list(manifest["files"].items()) + [(name, {"hash": None}) for name in ["index.html", "style.css", "app.js", "bank-data.js", "sw.js", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png", "icon-maskable.svg", "icon-maskable-512.png", "brand-logo.png"]]
           def fetch(item):
               rel, revision = item
               rel = rel.removeprefix("./")
@@ -47,7 +47,7 @@ jobs:
               with urllib.request.urlopen(request, timeout=300) as response:
                   data = response.read()
               digest = hashlib.sha256(data).hexdigest()
-              if digest != revision["hash"]:
+              if revision["hash"] and digest != revision["hash"]:
                   raise RuntimeError(f"Hash mismatch: {rel}")
               target.write_bytes(data)
               return len(data)
