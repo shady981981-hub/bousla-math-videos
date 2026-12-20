@@ -1,0 +1,92 @@
+name: Build offline Android app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: android-actions/setup-android@v3
+      - name: Prepare Android SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Download and verify the full offline course
+        run: |
+          python3 - <<'PY'
+          import concurrent.futures, hashlib, json, pathlib, urllib.parse, urllib.request
+          base = "https://bousla-math-manager-copy.buzzygerbil33.chatgpt.site"
+          req = urllib.request.Request(base + "/course-revisions.json", headers={"Cache-Control":"no-cache"})
+          with urllib.request.urlopen(req, timeout=60) as response:
+              manifest = json.load(response)
+          root = pathlib.Path("android-app/www")
+          entries = list(manifest["files"].items())
+          def fetch(item):
+              rel, revision = item
+              rel = rel.removeprefix("./")
+              target = root / pathlib.PurePosixPath(rel)
+              target.parent.mkdir(parents=True, exist_ok=True)
+              url = base + "/" + urllib.parse.quote(rel, safe="/-._~")
+              request = urllib.request.Request(url, headers={"User-Agent":"BouslaOfflineAndroidBuilder/1"})
+              with urllib.request.urlopen(request, timeout=300) as response:
+                  data = response.read()
+              digest = hashlib.sha256(data).hexdigest()
+              if digest != revision["hash"]:
+                  raise RuntimeError(f"Hash mismatch: {rel}")
+              target.write_bytes(data)
+              return len(data)
+          total = 0
+          with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+              for size in pool.map(fetch, entries):
+                  total += size
+          pathlib.Path(root, "app.js").write_text(
+              pathlib.Path(root, "app.js").read_text(encoding="utf-8").replace(
+                  "function initPwa() {",
+                  "function initPwa() { if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()){document.querySelectorAll('[data-action=install-app],[data-action=update-app],[data-action=cache-offline]').forEach(e=>e.hidden=true);offlineStatus('ملفات الدروس والفيديوهات مضمّنة داخل التطبيق وتعمل دون إنترنت.');return} ",
+                  1
+              ), encoding="utf-8"
+          )
+          print(f"Verified {len(entries)} files ({total} bytes).")
+          PY
+      - name: Create the Android wrapper
+        working-directory: android-app
+        run: |
+          cat > package.json <<'JSON'
+          {"name":"bousla-math-offline","version":"1.0.0","private":true,"dependencies":{"@capacitor/core":"6.2.1","@capacitor/android":"6.2.1"},"devDependencies":{"@capacitor/cli":"6.2.1"}}
+          JSON
+          cat > capacitor.config.json <<'JSON'
+          {"appId":"com.bousla.math","appName":"بوصلة الرياضيات","webDir":"www"}
+          JSON
+          npm install
+          npx cap add android
+          npx cap sync android
+      - name: Build Android APK
+        working-directory: android-app/android
+        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bousla-Math-Offline-Android
+          path: android-app/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+      - name: Publish current APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: offline-current
+          name: Bousla Math Offline App
+          body: "تطبيق بوصلة الرياضيات للأندرويد، يتضمن ملفات الدروس والفيديوهات للعمل دون إنترنت."
+          files: android-app/android/app/build/outputs/apk/debug/app-debug.apk
+          make_latest: true
+          fail_on_unmatched_files: true
