@@ -62,7 +62,8 @@ jobs:
                   1
               ), encoding="utf-8"
           )
-          print(f"Verified {len(entries)} files ({total} bytes).")
+          assert (root / "videos/matrices/lesson-04-full.mp4").is_file(), "Matrix lesson 4 video was not bundled"
+          print(f"Verified {len(entries)} files ({total} bytes), including matrix lesson 4.")
           PY
       - name: Create the Android wrapper
         working-directory: android-app
