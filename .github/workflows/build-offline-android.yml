@@ -62,11 +62,11 @@ jobs:
                   1
               ), encoding="utf-8"
           )
-          required = [root / "videos/matrices/lesson-04-full.mp4", root / "videos/matrices/lesson-05-full.mp4"] + [root / f"videos/common-errors/common-error-{n:02d}.mp4" for n in range(33, 37)]
+          required = [root / "videos/matrices/lesson-04-full.mp4", root / "videos/matrices/lesson-05-full.mp4", root / "videos/unit-3/lesson-02-full.mp4"] + [root / f"videos/common-errors/common-error-{n:02d}.mp4" for n in range(33, 39)]
           missing = [str(path.relative_to(root)) for path in required if not path.is_file()]
           if missing:
-              raise RuntimeError("New matrix lesson videos were not bundled: " + ", ".join(missing))
-          print(f"Verified {len(entries)} files ({total} bytes), including matrix lessons 4–5 and common-error clips 7–10.")
+              raise RuntimeError("New lesson videos were not bundled: " + ", ".join(missing))
+          print(f"Verified {len(entries)} files ({total} bytes), including matrix lessons 4–5, unit 3 lesson 2, and common-error reels 37–38.")
           PY
       - name: Create the Android wrapper
         working-directory: android-app
